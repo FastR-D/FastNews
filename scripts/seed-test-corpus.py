@@ -54,3 +54,10 @@ write("top-conf/data/conferences/ccs_2026.jsonl", [
     dict(_id="author-regression-2",title="The Trade-off Between Performance and Security: Exploring Vulnerabilities in DNS Task Queue Scheduling",link="https://example.org/dns",author="Shiming Liu (Tsinghua University, BNRist), Yunyi Zhang (Tsinghua University), Ruixuan Li (Tsinghua University), Shiyao Guo (Tsinghua University), Baojun Liu (Tsinghua University), Donghong Sun (Tsinghua University), Yong Ma (Alibaba Cloud), Linjian Song (Alibaba Cloud)",track="conference"),
     dict(_id="author-regression-3",title="Shared institution regression",link="https://example.org/ruhr",author="Nurullah Erinola, Marcel Maehren, Marcus Brinkmann, and Jörg Schwenk, Ruhr University Bochum",track="conference"),
 ],True)
+
+# Deterministic schedule fixtures; no upstream access during browser tests.
+write("calendar/ccfddl.json", dict(source="https://github.com/ccfddl/ccf-deadlines", revision="fixture", updatedAt="2026-11-28T00:00:00Z", editions=[dict(
+    id=f"SE/example/{i}", title=f"ExampleConf {i:02d}", description="Synthetic conference schedule", category="SE", rank="A", year=2099,
+    url="https://example.org/conference", sourceUrl="https://github.com/ccfddl/ccf-deadlines", date="June 1-3, 2099", place="Singapore",
+    events=[dict(kind="abstract_deadline",label="摘要截止",raw="TBD",timezone="AoE",round="Round 1"),dict(kind="deadline",label="论文投稿",raw="2099-01-11 23:59:59",timezone="AoE",at="2099-01-12T11:59:59Z",round="Round 1"),dict(kind="decision_deadline",label="录用通知",raw="2099-03-01 23:59:59",timezone="AoE",at="2099-03-02T11:59:59Z",round="Round 1")]
+) for i in range(18)]))

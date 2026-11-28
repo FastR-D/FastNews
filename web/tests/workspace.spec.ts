@@ -983,3 +983,30 @@ test('report search filters content and directory, with stable deep links', asyn
   await expect(doc.locator('.paper-card')).toHaveCount(16)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('conference calendar filters pages and converts source timezone without inventing TBD dates', async ({
+  page,
+  baseURL,
+}, info) => {
+  await visit(page, baseURL, 'calendar/')
+  await expect(page.getByRole('heading', { name: '会议日程', level: 1 })).toBeVisible()
+  const cards = page.locator('.calendar-card')
+  await expect(cards).toHaveCount(12)
+  await expect(cards.first()).toContainText('2099/01/12 19:59')
+  await expect(cards.first()).toContainText('待公布')
+  await page.getByRole('button', { name: '下一页', exact: true }).click()
+  await expect(cards).toHaveCount(6)
+  await page.getByRole('textbox', { name: '搜索会议日程' }).fill('ExampleConf 03')
+  await page.getByRole('button', { name: '搜索', exact: true }).click()
+  await expect(cards).toHaveCount(1)
+  await page.getByRole('combobox', { name: '日程显示时区' }).selectOption('source')
+  await expect(cards.first()).toContainText('2099-01-11 23:59:59')
+  await expect(cards.first()).toContainText('AoE')
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: '搜索会议日程' })).toHaveValue('ExampleConf 03')
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+  ).toBeTruthy()
+  await page.screenshot({ path: `test-results/${info.project.name}-calendar.png`, fullPage: true })
+  await expect(page.getByRole('button', { name: '同步日程', exact: true })).toHaveCount(0)
+})

@@ -25,6 +25,7 @@ import (
 	"github.com/FastR-D/FastNews/internal/catalog"
 	"github.com/FastR-D/FastNews/internal/config"
 	"github.com/FastR-D/FastNews/internal/identity"
+	"github.com/FastR-D/FastNews/internal/jobs"
 	"github.com/FastR-D/FastNews/internal/rag"
 	"github.com/FastR-D/FastNews/internal/store"
 	"github.com/FastR-D/FastNews/internal/trend"
@@ -183,6 +184,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		e = s.fastreadIntegration(w, r, p)
 	case p == "/api/integrations/fastresearch/workspace":
 		e = s.workspaceHTTP(w, r)
+	case p == "/api/calendar":
+		e = s.calendarHTTP(w, r)
+	case p == "/api/conference-sources":
+		if e = s.viewer(r); e == nil {
+			if r.Method != http.MethodGet {
+				e = store.Fail(405, "Method not allowed")
+			} else {
+				reply(w, r, 200, map[string]any{"conferences": jobs.ConferenceOptions()})
+			}
+		}
 	case p == "/api/admin/models" || p == "/api/admin/models/test":
 		e = s.adminModels(w, r, p)
 	case p == "/api/admin/collection" || strings.HasPrefix(p, "/api/admin/collection/"):
@@ -502,7 +513,7 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request, p string) error 
 
 	} else {
 		switch strings.TrimSuffix(p, "/") {
-		case "", "/admin/models", "/admin/users", "/admin/jobs", "/sources", "/top-conf", "/coverage", "/brief", "/summary", "/inbox", "/updates", "/arxiv", "/trends", "/following", "/login", "/account":
+		case "", "/calendar", "/admin/models", "/admin/users", "/admin/jobs", "/sources", "/top-conf", "/coverage", "/brief", "/summary", "/inbox", "/updates", "/arxiv", "/trends", "/following", "/login", "/account":
 			rel = "index.html"
 		default:
 			parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.EscapedPath(), s.Config.PublicPath), "/"), "/")

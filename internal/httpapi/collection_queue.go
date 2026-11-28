@@ -8,17 +8,19 @@ import (
 	"time"
 
 	"github.com/FastR-D/FastNews/internal/catalog"
+	"github.com/FastR-D/FastNews/internal/jobs"
 	"github.com/FastR-D/FastNews/internal/store"
 )
 
 type collectionQueueItem struct {
-	Transport   string    `json:"transport,omitempty"`
-	ID          string    `json:"id"`
-	Source      string    `json:"source"`
-	Name        string    `json:"name"`
-	State       string    `json:"state"`
-	RequestedAt time.Time `json:"requestedAt"`
-	RequestedBy string    `json:"requestedBy"`
+	Paper       *paperCollection `json:"paper,omitempty"`
+	Transport   string           `json:"transport,omitempty"`
+	ID          string           `json:"id"`
+	Source      string           `json:"source"`
+	Name        string           `json:"name"`
+	State       string           `json:"state"`
+	RequestedAt time.Time        `json:"requestedAt"`
+	RequestedBy string           `json:"requestedBy"`
 }
 
 func (m *collectionManager) queueFile() string {
@@ -201,6 +203,10 @@ func (s *Server) startQueuedCollectionLocked() bool {
 			continue
 		}
 		targets, err := s.selectedCollectionSources(item.Source)
+		if item.Paper != nil {
+			_, err = jobs.ValidateConferenceSource(item.Paper.Conference, item.Paper.Year, item.Paper.Provider)
+			targets = []collectionTarget{paperTarget(*item.Paper)}
+		}
 		if err != nil {
 			continue
 		}

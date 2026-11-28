@@ -10,6 +10,7 @@ const stages: Record<string, string> = {
   'fetch-conf': '论文采集',
   'enrich-abstracts': '原始摘要补全',
   'summarize-conf': '分类与总结',
+  'conference-report': '报告生成',
 }
 const states: Record<string, string> = {
   started: '已开始，未记录结束',

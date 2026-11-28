@@ -185,7 +185,7 @@ func TestLocalContentIsolationCSRFAndInbox(t *testing.T) {
 }
 func TestCatalogOldRoutesAndPrivateFiles(t *testing.T) {
 	h := fixture(t)
-	for _, p := range []string{"/", "/sources/", "/top-conf/", "/coverage/", "/brief/", "/summary/", "/inbox/", "/following/", "/authors/Alice%20Researcher/", "/institutions/Example%20University/", "/admin/jobs/", "/updates/", "/arxiv/", "/trends/", "/login", "/account/", "/top-conf/usenix/2026/", "/top-conf/data/report/USENIX_2026_Report.json?download=1"} {
+	for _, p := range []string{"/", "/calendar/", "/sources/", "/top-conf/", "/coverage/", "/brief/", "/summary/", "/inbox/", "/following/", "/authors/Alice%20Researcher/", "/institutions/Example%20University/", "/admin/jobs/", "/updates/", "/arxiv/", "/trends/", "/login", "/account/", "/top-conf/usenix/2026/", "/top-conf/data/report/USENIX_2026_Report.json?download=1"} {
 		resp, e := http.Get(h.http.URL + p)
 		if e != nil {
 			t.Fatal(e)
@@ -583,7 +583,7 @@ func TestLegacyResearchSSOProfileWritesHandoffAndLogout(t *testing.T) {
 func TestPrivateWorkspaceProtectsNativeReportAndRawData(t *testing.T) {
 	h := fixture(t)
 	h.app.Config.RequireLogin = true
-	for _, path := range []string{"/api/report?route=/top-conf/usenix/2026/", "/api/papers", "/api/sources", "/api/reports", "/api/trend"} {
+	for _, path := range []string{"/api/calendar", "/api/conference-sources", "/api/report?route=/top-conf/usenix/2026/", "/api/papers", "/api/sources", "/api/reports", "/api/trend"} {
 		status, _, _ := h.request(t, "GET", path, nil, "", false)
 		if status != 401 {
 			t.Fatal(path, status)

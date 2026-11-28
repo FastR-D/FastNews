@@ -110,6 +110,7 @@ func (s *Server) StartCollectionScheduler() {
 		defer ticker.Stop()
 		for {
 			s.collectIfDue(time.Now().UTC())
+			s.collectCalendarIfDue(time.Now().UTC())
 			select {
 			case <-ctx.Done():
 				return

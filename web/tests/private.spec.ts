@@ -528,3 +528,46 @@ test('administrator configures model connections and per-scene assignments', asy
   await page.getByRole('button', { name: '删除 研究模型', exact: true }).click()
   await expect(page.getByText('添加第一个模型连接', { exact: true })).toBeVisible()
 })
+
+test('administrator selects conference year and pipeline then queues work in process management', async ({
+  page,
+}) => {
+  await page.goto('/login')
+  await page.getByLabel('邮箱', { exact: true }).fill('browser-admin@example.com')
+  await page.getByLabel('密码', { exact: true }).fill('browser-test-password-123')
+  await page.getByRole('form', { name: '本地账号' }).locator('button[type=submit]').click()
+  await expect(page.getByRole('button', { name: '账号菜单', exact: true })).toBeVisible()
+  await page.goto('/top-conf/')
+  await page.getByRole('button', { name: '采集与整理', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '会议采集与整理' })
+  await expect(dialog.getByRole('combobox', { name: '采集年份' })).toHaveValue('2025')
+  await dialog.getByRole('combobox', { name: '采集会议' }).selectOption('icml')
+  await dialog.getByRole('combobox', { name: '采集年份' }).selectOption('2024')
+  await dialog.getByRole('combobox', { name: '会议处理步骤' }).selectOption('full')
+  let received: Record<string, unknown> | undefined
+  await page.route('**/api/admin/collection/conference', async (route) => {
+    received = route.request().postDataJSON()
+    await route.fulfill({ status: 202, json: { id: 'test-conference-queue', state: 'queued' } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.screenshot({
+    path: '../output/ui-review/conference-collection-mobile.png',
+    fullPage: true,
+  })
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+  ).toBeTruthy()
+  await dialog.getByRole('button', { name: '加入任务队列' }).click()
+  await expect(dialog).not.toBeVisible()
+  expect(received).toMatchObject({ conference: 'icml', year: 2024, provider: 'pmlr', mode: 'full' })
+  await page.goto('/admin/jobs/')
+  await expect(page.getByRole('region', { name: '会议日程定时同步' })).toContainText('每 24 小时')
+  await page.goto('/calendar/')
+  await page.route('**/api/admin/collection/calendar', (r) =>
+    r.fulfill({ status: 202, json: { id: 'test-calendar', state: 'queued' } }),
+  )
+  await page.getByRole('button', { name: '同步日程', exact: true }).click()
+  await expect(
+    page.getByText('CCF DDL 同步已加入队列，可在进程管理查看', { exact: true }),
+  ).toBeVisible()
+})

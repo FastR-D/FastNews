@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  CalendarDays,
   ChartNoAxesCombined,
   GraduationCap,
   LayoutDashboard,
@@ -25,6 +26,13 @@ export const navigation = [
     icon: GraduationCap,
     group: '发现与研究',
     description: '顶会论文总结',
+  },
+  {
+    to: '/calendar/',
+    label: '会议日程',
+    icon: CalendarDays,
+    group: '发现与研究',
+    description: '会议与投稿时间点',
   },
   {
     to: '/coverage/',

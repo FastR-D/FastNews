@@ -31,3 +31,5 @@ __pycache__/
 # Server-owned collected corpus, enrichment checkpoints and generated reports
 /top-conf/data/
 /secnews/data/
+
+/calendar/

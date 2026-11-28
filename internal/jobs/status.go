@@ -34,7 +34,7 @@ func (p *Pipeline) RunConferenceJob(ctx context.Context, stage, conf string, yea
 		if (metadata.Provider != "neurips-proceedings" && conf != "iclr") || limit < 0 {
 			return fmt.Errorf("unsupported abstract source or limit")
 		}
-	case "summarize-conf":
+	case "summarize-conf", "conference-report":
 	default:
 		return fmt.Errorf("unknown conference job")
 	}
@@ -84,8 +84,37 @@ func (p *Pipeline) RunConferenceJob(ctx context.Context, stage, conf string, yea
 		result = p.FetchConference(ctx, conf, year, override)
 	case "enrich-abstracts":
 		result = p.EnrichConferenceAbstracts(ctx, conf, year, limit)
+	case "conference-report":
+		result = p.ConferenceReport(conf, year, false)
 	default:
 		result = p.SummarizeConference(ctx, conf, year)
 	}
 	return result
+}
+
+// Safe operator diagnostics: never persist arbitrary upstream URLs or response bodies.
+func ConferenceFailure(err error) string {
+	var source *sourceHTTPError
+	var network *url.Error
+	var storage *os.PathError
+	var model *store.Error
+	switch {
+	case errors.Is(err, context.Canceled):
+		return "任务已停止"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "请求超时"
+	case errors.As(err, &source):
+		if source.Status == 202 {
+			return "来源返回 HTTP 202 验证/处理中页面，未取得数据"
+		}
+		return fmt.Sprintf("来源返回 HTTP %d", source.Status)
+	case errors.As(err, &network):
+		return "网络连接失败或超时"
+	case errors.As(err, &storage):
+		return "服务器数据读写失败"
+	case errors.As(err, &model):
+		return fmt.Sprintf("模型服务失败（HTTP %d）", model.Status)
+	default:
+		return "来源内容校验或处理失败，请查看数据覆盖与采集规则"
+	}
 }

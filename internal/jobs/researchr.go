@@ -7,18 +7,19 @@ import (
 	"golang.org/x/net/html"
 	"net/url"
 	"strings"
+	"time"
 )
 
 func researchrURLs(conf string, year int) ([]string, error) {
 	if _, err := conferenceInfo(conf, year); err != nil {
 		return nil, err
 	}
-	if (conf != "icse" && conf != "fse") || year != 2026 {
-		return nil, fmt.Errorf("researchr has no verified 2026 research-track profile for %s", conf)
-	}
-	track := "research-papers"
-	if conf == "icse" {
-		track = "research-track"
+	track := map[string]map[int]string{
+		"icse": {2026: "research-track"}, "fse": {2026: "research-papers"},
+		"ase": {2025: "papers"}, "issta": {2025: "papers"},
+	}[conf][year]
+	if track == "" {
+		return nil, fmt.Errorf("researchr has no verified research-track profile for %s %d", conf, year)
 	}
 	return []string{fmt.Sprintf("https://conf.researchr.org/track/%s-%d/%s-%d-%s", conf, year, conf, year, track)}, nil
 }
@@ -26,7 +27,8 @@ func researchrURLs(conf string, year int) ([]string, error) {
 func fetchResearchr(ctx context.Context, r PaperRequest) ([]map[string]any, error) {
 	var all []map[string]any
 	for _, source := range r.URLs {
-		body, err := get(ctx, source)
+		// Large accepted-paper indexes can stream slowly from the production region.
+		body, err := getWithTimeout(ctx, source, 3*time.Minute)
 		if err != nil {
 			return nil, err
 		}

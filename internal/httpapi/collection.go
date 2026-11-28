@@ -19,7 +19,8 @@ import (
 
 type collectionTarget struct {
 	catalog.NewsSource
-	Paper *paperCollection
+	Paper    *paperCollection
+	Calendar bool
 }
 
 type collectionSource struct {
@@ -164,7 +165,7 @@ func (s *Server) adminCollection(w http.ResponseWriter, r *http.Request, p strin
 		if err != nil {
 			sourceWarning = "信源配置无法读取，请检查 config/news-sources.json。"
 		}
-		enabled := []map[string]string{}
+		enabled := []map[string]string{{"id": "conference-calendar", "name": "CCF DDL · 会议日程", "channel": "calendar"}}
 		for _, source := range sources {
 			if !source.Disabled {
 				enabled = append(enabled, map[string]string{"id": source.ID, "name": source.Name, "channel": source.Channel})
@@ -175,7 +176,7 @@ func (s *Server) adminCollection(w http.ResponseWriter, r *http.Request, p strin
 		}
 		m.mu.Lock()
 		defer m.mu.Unlock()
-		reply(w, r, 200, map[string]any{"runs": m.runs, "queue": m.queue, "sources": enabled, "warning": catalog.First(sourceWarning, m.persistenceError, m.scheduleError), "schedule": m.schedule, "schedulerRunning": m.schedulerCancel != nil && !m.closed})
+		reply(w, r, 200, map[string]any{"runs": m.runs, "queue": m.queue, "sources": enabled, "warning": catalog.First(sourceWarning, m.persistenceError, m.scheduleError), "schedule": m.schedule, "schedulerRunning": m.schedulerCancel != nil && !m.closed, "calendarSchedule": s.calendarScheduleLocked()})
 		return nil
 	}
 	if r.Method != http.MethodPost {
@@ -183,6 +184,12 @@ func (s *Server) adminCollection(w http.ResponseWriter, r *http.Request, p strin
 	}
 	if err := s.csrf(r, current.CSRF); err != nil {
 		return err
+	}
+	if p == "/api/admin/collection/conference" {
+		return s.enqueueConference(w, r, current.UserID)
+	}
+	if p == "/api/admin/collection/calendar" {
+		return s.enqueueTask(w, r, collectionQueueItem{Source: "conference-calendar", Name: "CCF DDL · 会议日程", RequestedBy: current.UserID})
 	}
 	if p == "/api/admin/collection/schedule" {
 		return s.updateCollectionSchedule(w, r)
@@ -232,6 +239,9 @@ func (s *Server) adminCollection(w http.ResponseWriter, r *http.Request, p strin
 	return nil
 }
 func (s *Server) selectedCollectionSources(selection string) ([]collectionTarget, error) {
+	if selection == "conference-calendar" {
+		return []collectionTarget{{NewsSource: catalog.NewsSource{ID: selection, Name: "CCF DDL · 会议日程", Channel: "calendar"}, Calendar: true}}, nil
+	}
 	sources, err := catalog.LoadNewsSources(s.Config.Root, "")
 	if err != nil {
 		return nil, err
@@ -279,6 +289,13 @@ func (s *Server) beginCollection(selection, trigger, actor string, selected []co
 		m.runs = previous
 		return collectionRun{}, err
 	}
+	if selection == "conference-calendar" {
+		if err := saveCollectionJSON(filepath.Join(filepath.Dir(m.file), "calendar-schedule.json"), run.StartedAt); err != nil {
+			m.runs = previous
+			_ = m.save()
+			return collectionRun{}, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	m.cancel, m.done = cancel, make(chan struct{})
 	go s.runCollection(ctx, cancel, selected)
@@ -304,6 +321,20 @@ func (s *Server) runCollection(ctx context.Context, cancel context.CancelFunc, s
 			err = errors.Join(err, ctx.Err())
 			break
 		}
+		if target.Calendar {
+			event := jobs.NewsProgress{Source: target.ID, State: "running", Stage: "sync-calendar", Transport: "direct"}
+			pipeline.NewsProgress(event)
+			count, syncErr := pipeline.SyncConferenceCalendar(ctx)
+			event.Fetched = count
+			event.State = "completed"
+			if syncErr != nil {
+				event.State = "failed"
+				event.Error = jobs.ConferenceFailure(syncErr)
+				err = errors.Join(err, fmt.Errorf("CCF DDL: %s", event.Error))
+			}
+			pipeline.NewsProgress(event)
+			continue
+		}
 		if target.Paper == nil {
 			current, configErr := catalog.LoadNewsSources(s.Config.Root, "")
 			if configErr != nil {
@@ -328,17 +359,39 @@ func (s *Server) runCollection(ctx context.Context, cancel context.CancelFunc, s
 		event := jobs.NewsProgress{Source: paper.ID, State: "running"}
 		pipeline.NewsProgress(event)
 		before, _ := pipeline.Catalog.ConferenceRows(paper.Conference, paper.Year)
-		pipeline.Provider, pipeline.Topic = paper.Provider, "coding-agents"
-		jobErr := pipeline.RunConferenceJob(ctx, "fetch-conf", paper.Conference, paper.Year, 0, "")
-		if jobErr == nil && (paper.Conference == "neurips" || paper.Conference == "iclr") {
-			jobErr = pipeline.RunConferenceJob(ctx, "enrich-abstracts", paper.Conference, paper.Year, 30, "")
+		pipeline.Provider, pipeline.Topic = paper.Provider, ""
+		stage := "fetch-conf"
+		step := func(name string, action func() error) error {
+			stage = name
+			event.Stage = name
+			pipeline.NewsProgress(event)
+			return action()
+		}
+		var jobErr error
+		if paper.Mode != "summarize" {
+			jobErr = step("fetch-conf", func() error { return pipeline.RunConferenceJob(ctx, "fetch-conf", paper.Conference, paper.Year, 0, "") })
+			if jobErr == nil && (paper.Conference == "neurips" || (paper.Conference == "iclr" && paper.Provider == "iclr-proceedings")) {
+				jobErr = step("enrich-abstracts", func() error {
+					return pipeline.RunConferenceJob(ctx, "enrich-abstracts", paper.Conference, paper.Year, paper.AbstractLimit, "")
+				})
+			}
+		}
+		if jobErr == nil && (paper.Mode == "full" || paper.Mode == "summarize") {
+			jobErr = step("summarize-conf", func() error {
+				return pipeline.RunConferenceJob(ctx, "summarize-conf", paper.Conference, paper.Year, 0, "")
+			})
+			if jobErr == nil {
+				jobErr = step("conference-report", func() error {
+					return pipeline.RunConferenceJob(ctx, "conference-report", paper.Conference, paper.Year, 0, "")
+				})
+			}
 		}
 		after, _ := pipeline.Catalog.ConferenceRows(paper.Conference, paper.Year)
 		event.Fetched, event.Added = len(after), max(0, len(after)-len(before))
 		event.State = "completed"
 		if jobErr != nil {
 			event.State = "failed"
-			event.Error = "论文采集或摘要补全失败；已保存的论文仍可阅读，请查看覆盖情况。"
+			event.Error = fmt.Sprintf("%s失败：%s；已保存 %d 篇论文。", map[string]string{"fetch-conf": "论文采集", "enrich-abstracts": "原始摘要补全", "summarize-conf": "分类与总结", "conference-report": "报告生成"}[stage], jobs.ConferenceFailure(jobErr), len(after))
 			err = errors.Join(err, fmt.Errorf("%s: %s", paper.Name, event.Error))
 		}
 		pipeline.NewsProgress(event)

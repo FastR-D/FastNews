@@ -27,6 +27,7 @@ type Source = {
   stale: number
   error?: string
   transport?: string
+  stage?: string
 }
 type Run = {
   id: string
@@ -48,6 +49,14 @@ type Schedule = {
 }
 type Snapshot = {
   queue?: { id: string; source: string; name: string; state: string; requestedAt: string }[]
+  calendarSchedule?: {
+    enabled: boolean
+    intervalHours: number
+    lastRunAt?: string
+    nextRunAt: string
+    updatedAt?: string
+    error?: string
+  }
   schedule: Schedule
   schedulerRunning: boolean
   runs: Run[]
@@ -66,6 +75,7 @@ const labels: Record<string, string> = {
   skipped: '已停用',
 }
 const groups: Record<string, string> = {
+  'conference-calendar': 'CCF DDL · 会议日程',
   all: '全部资讯信源',
   'all-research': '资讯与论文',
   papers: '全部论文会议',
@@ -125,6 +135,19 @@ function SourceResults({ run }: { run: Run }) {
               <tr key={entry.source}>
                 <td>
                   <strong>{entry.name}</strong>
+                  {entry.stage && (
+                    <p className="source-error">
+                      {(
+                        {
+                          'fetch-conf': '采集论文',
+                          'enrich-abstracts': '补全原始摘要',
+                          'summarize-conf': 'AI 分类总结',
+                          'conference-report': '生成报告',
+                          'sync-calendar': '同步会议日程',
+                        } as Record<string, string>
+                      )[entry.stage] || entry.stage}
+                    </p>
+                  )}
                   {entry.error && <p className="source-error">{entry.error}</p>}
                 </td>
                 <td>
@@ -537,6 +560,36 @@ export default function Processes() {
       />
       <ErrorMessage error={error || pollError || data?.warning || ''} />
       {data?.schedule && <SchedulePanel data={data} reload={load} />}
+      {data?.calendarSchedule && (
+        <section
+          className="reading-surface schedule-compact calendar-schedule"
+          aria-label="会议日程定时同步"
+        >
+          <div className="schedule-compact-main">
+            <Clock3 size={16} />
+            <strong>会议日程</strong>
+            <span
+              className={`task-status ${data.calendarSchedule.enabled && data.schedulerRunning ? 'completed' : 'cancelled'}`}
+            >
+              {data.calendarSchedule.enabled && data.schedulerRunning ? '每天同步' : '调度未启动'}
+            </span>
+            <span>CCF DDL · 每 24 小时</span>
+          </div>
+          <div className="schedule-next">
+            下次同步{' '}
+            <strong>
+              {data.calendarSchedule.lastRunAt
+                ? new Date(data.calendarSchedule.nextRunAt).toLocaleString('zh-CN')
+                : '等待首次同步'}
+            </strong>
+          </div>
+          <Link className="reading-action" to="/calendar/">
+            查看日程
+          </Link>
+          <ErrorMessage error={data.calendarSchedule.error || ''} />
+        </section>
+      )}
+
       <Panel title="手动采集">
         <form
           className="collection-controls"

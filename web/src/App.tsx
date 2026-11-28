@@ -26,6 +26,7 @@ import { Busy } from './components/Common'
 import ImpressionDialog from './components/ImpressionDialog'
 import { navigation, currentPage } from './navigation'
 import { theme } from './theme'
+const Calendar = lazy(() => import('./pages/Calendar'))
 const EntityPage = lazy(() => import('./pages/Entity'))
 const ReportReader = lazy(() => import('./pages/ReportReader'))
 const Home = lazy(() => import('./pages/Home'))
@@ -314,6 +315,7 @@ function Workspace() {
                   element={<Home onEditImpression={() => setImpressionOpen(true)} />}
                 />
                 <Route path="/top-conf/" element={<Papers />} />
+                <Route path="/calendar/" element={<Calendar />} />
                 <Route path="/coverage/" element={<Coverage />} />
                 <Route
                   path="/brief/"

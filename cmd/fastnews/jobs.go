@@ -48,6 +48,12 @@ func job(ctx context.Context, c config.Config, command string, args []string) er
 	p.Provider = *provider
 	p.Topic = *topic
 	switch command {
+	case "sync-calendar":
+		count, err := p.SyncConferenceCalendar(ctx)
+		if err == nil {
+			fmt.Fprintf(os.Stdout, "Synchronized %d conference editions from CCF DDL\n", count)
+		}
+		return err
 	case "fetch-awards":
 		return p.Awards(ctx, *conf, *year, *rawURL)
 	case "enrich-metrics":

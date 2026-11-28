@@ -16,6 +16,7 @@ import (
 
 // NewsProgress reports committed rows and per-source failures to a task monitor.
 type NewsProgress struct {
+	Stage     string `json:"stage,omitempty"`
 	Transport string `json:"transport,omitempty"`
 	Source    string `json:"source"`
 	State     string `json:"state"`

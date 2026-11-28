@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import ConferenceCollection from '../components/ConferenceCollection'
 import { useSearchParams } from 'react-router-dom'
-import { Badge, Button, EmptyState, Select, TextField, Toolbar } from '@fastrd/ui-react'
+import { Button, EmptyState, Select, TextField, Toolbar } from '@fastrd/ui-react'
 import { Search } from 'lucide-react'
 import { api, message } from '../api'
 import { useApp } from '../context'
@@ -115,7 +116,10 @@ export default function Papers() {
   }
   return (
     <>
-      <PageHeading title="顶会论文" action={<Badge>多领域会议</Badge>} />
+      <PageHeading
+        title="顶会论文"
+        action={<ConferenceCollection initialConference={conference} initialYear={year} />}
+      />
       <Metrics
         items={[
           { label: '收录论文', value: catalog?.topPapers || '—', detail: '中文摘要与原文链接' },

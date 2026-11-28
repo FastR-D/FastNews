@@ -125,7 +125,7 @@ FastCAS 使用正式 Go SDK **v0.1.2**，需要同时配置 issuer / client ID /
 ./bin/fastnews index
 ```
 
-会议支持安全四会 `usenix / ieee-sp / ndss / ccs`、机器学习 `iclr / icml / neurips` 以及软件工程 `icse / ase`。安全会议读取官方页面；ICLR 读取 OpenReview API v2 指定年份的正式会议 venue。ICML 直接读取 PMLR 官方索引及同卷 RSS，以论文链接核对完整集合并保留原始摘要；NeurIPS 直接读取官方卷中声明为 `conference` 的主会轨道，排除其他轨道，索引不提供摘要时保持未知。ICML/NeurIPS 官方格式目前支持已核对的 2022–2025 年，未验证的年份明确报错，不自动切换其他来源。ICSE/ASE 读取 DBLP 中对应年份、会议流的会议及研讨会论文记录，并保留原始 venue。没有摘要时，生成结果必须说明仅依据标题，不补造实验。分类参考会议领域，支持 Coding Agents 等细分方向，不通过标题关键词自动判定类别。
+会议支持安全四会 `usenix / ieee-sp / ndss / ccs`、机器学习 `iclr / icml / neurips` 以及软件工程 `icse / fse / ase / issta`。安全会议读取官方页面；ICLR 读取 OpenReview API v2 指定年份的正式会议 venue。ICML 直接读取 PMLR 官方索引及同卷 RSS，以论文链接核对完整集合并保留原始摘要；NeurIPS 直接读取官方卷中声明为 `conference` 的主会轨道，排除其他轨道，索引不提供摘要时保持未知。ICML/NeurIPS 官方格式目前支持已核对的 2022–2025 年，未验证的年份明确报错，不自动切换其他来源。ICSE/FSE 2026、ASE/ISSTA 2025 默认定时计划读取 researchr 官方研究轨道；ICSE/ASE/ISSTA 还保留 DBLP 按年份采集入口及原始 venue，具体来源范围见下表。没有摘要时，生成结果必须说明仅依据标题，不补造实验。分类参考会议领域，支持 Coding Agents 等细分方向，不通过标题关键词自动判定类别。
 
 采集地址可通过 `--url` 指定同协议、同年份格式的来源，PMLR 来源同时需要可访问的 `assets/rss/feed.xml`。来源要求登录、返回验证页、分页或论文集合不完整、会议/年份不符时返回错误并保留已有文件。新闻以 ID / URL 去重，结构化会议记录和论文摘要按稳定 ID 续跑：PMLR 有官方 OpenReview 交叉链接时复用该身份，否则使用论文页面 URL；NeurIPS 使用官方论文页面 URL，不按标题猜测旧 OpenReview 记录是否等价。日报保持原 `source_hash` 检查点算法。`update-range` 仍按原安全四会运行，其他会议按 `fetch-conf → summarize-conf → conference-report` 单独选择年份；手动报告工作流支持全部已接入会议，ICML/NeurIPS 请显式选择已验证年份。`enrich-metrics` 使用 OpenAlex 并要求标题规范化后完全匹配。
 
@@ -179,3 +179,21 @@ FASTNEWS_PUBLIC_PATH=/news FASTNEWS_PORT=8788 ./bin/fastnews serve
 旧 Python、serverless API、模板、静态应用页面、依赖和对应测试已删除。历史语料、报告与账号数据保留；历史报告资源 URL 由 Go 映射到当前前端资源。失效的旧部署与回滚入口已移除。main 提交只验证；版本标签触发正常部署，使用 FastDeploy 原子切换版本并检查健康，失败时恢复前态。配置见 [部署说明](docs/fastdeploy.md)。
 
 页面统一使用简短路径：`/updates/`、`/brief/`、`/summary/`、`/trends/`、`/following/`、`/admin/jobs/`。人物与机构分别使用 `/authors/<name>/` 和 `/institutions/<name>/`；可选 `ref` 仅用于区分同名资料。旧页面路由已删除，不做别名或跳转适配；研究印象只使用弹窗。会议报告继续使用 `/top-conf/<conference>/<year>/`。
+
+## 会议日程与按年采集
+
+侧栏「会议日程」(`/calendar/`) 同步 [CCF DDL](https://github.com/ccfddl/ccf-deadlines) 开源 YAML；固定 Git commit 获取快照，不抓取网页 UI 或调用 MCP。每 24 小时同步一次，独立时钟写入账号目录的 `calendar-schedule.json`，重启或任务历史轮转不会重置。管理员可手动同步，所有运行进入进程管理；失败保留上次快照。数据写入服务器 `FASTNEWS_ROOT/calendar/ccfddl.json`，不进入 Git。保留来源文件、commit、原始时区和更新时间；AoE 按 UTC−12，PT 按洛杉矶夏令时换算；TBD 保持未公布，不推算投稿日期。会议举办日期保留来源原文，终稿等时间点仅在来源提供时显示。MIT 声明见 `THIRD_PARTY_NOTICES.md`。命令行可用 `fastnews sync-calendar`。
+
+「顶会报告 → 采集与整理」允许管理员选择会议、年份、来源，执行仅采集、采集后 AI 总结并生成报告、或整理已保存论文。任务持久排队、串行执行，可在进程管理停止、查看阶段和错误；重复采集按论文身份合并。原始摘要补全支持每次 30/100 篇或全部，逐篇保存；AI 总结跳过来源未变化的论文。任务沿用 30 分钟上限，超时后可继续未完成的整理。
+
+| 会议 | 采集方法与支持范围 | 内容与限制 |
+| --- | --- | --- |
+| USENIX Security、IEEE S&P、NDSS、CCS | 官方录用列表；手动指定年份 | 校验页面内容；尚未发布或页面变化会明确失败，不覆盖旧数据 |
+| ICSE、FSE | researchr 2026 官方研究轨道 | 收录录用列表，保留作者单位；不把混合议程当作研究论文 |
+| ASE、ISSTA | researchr 2025 官方 Research Papers | 已核验 246 / 107 篇；替代 DBLP 的反爬验证通路；索引不含原始摘要时不伪造 |
+| ICSE、ASE、ISSTA | DBLP 指定会议流及年份 | 书目无摘要，可能含其他轨道，保留 venue；2026-11-28 生产服务器收到 HTTP 202 反爬页，仍可手动选择但不作为 ASE/ISSTA 默认 |
+| ICLR | 官方论文集 2024–2026，或 OpenReview 按年 Conference venue | 官方论文集摘要分批补全；OpenReview 校验正式录用 venue |
+| ICML | PMLR 2022–2025 对应官方卷 | 卷索引和 RSS 摘要以论文链接匹配、校验完整集合 |
+| NeurIPS | 官方论文集 2022–2025 | 严格主会轨道；详情页校验年份、卷与 PDF 身份后补全摘要 |
+
+来源配置由 `jobs.ConferenceOptions` 统一供前后端使用；尚未配置的年份/来源在入队前拒绝。公开接口为 `/api/conference-sources`、分页筛选 `/api/calendar`；管理员写入接口均要求会话、角色及 CSRF 校验。
