@@ -131,6 +131,7 @@ func saveCollectionJSON(file string, value any) error {
 }
 
 func (s *Server) Close() {
+	defer s.telemetry.Close()
 	m := s.collection
 	m.mu.Lock()
 	m.closed = true

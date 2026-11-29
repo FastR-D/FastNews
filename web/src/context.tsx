@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api, APIError, message, setCSRF, SessionExpiredError, sessionExpiredEvent } from './api'
 import type { Catalog, Profile } from './types'
+import { useActivityTelemetry } from './telemetry'
 
 const AppContext = createContext<{
   authReady: boolean
@@ -36,6 +37,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [notice, notify] = useState('')
   const [attempt, setAttempt] = useState(0)
+  useActivityTelemetry(!!profile?.userId && profile.source !== 'research')
   useEffect(() => {
     const expire = () => {
       setProfile(null)

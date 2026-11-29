@@ -37,6 +37,7 @@ type Server struct {
 	Catalog      *catalog.Catalog
 	AI           *ai.Service
 	CAS          *identity.CAS
+	telemetry    *identity.Telemetry
 	trends       trend.Service
 	locks        [64]sync.Mutex
 	workspaceCAS workspaceProvider
@@ -57,7 +58,7 @@ func New(c config.Config, s *store.Store) (*Server, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &Server{collection: collection, Config: c, Store: s, Catalog: cat, AI: &ai.Service{Config: c, Catalog: cat, RAG: &rag.Retriever{Config: c}}, CAS: cas, trends: trend.Service{Catalog: cat}}, nil
+	return &Server{telemetry: identity.NewTelemetry(c, s), collection: collection, Config: c, Store: s, Catalog: cat, AI: &ai.Service{Config: c, Catalog: cat, RAG: &rag.Retriever{Config: c}}, CAS: cas, trends: trend.Service{Catalog: cat}}, nil
 }
 func (w *Server) Handler() http.Handler { return http.HandlerFunc(w.serve) }
 func reply(w http.ResponseWriter, r *http.Request, status int, v any) {
@@ -180,6 +181,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	var e error
 	switch {
+	case p == "/api/telemetry/activity":
+		e = s.telemetryActivity(w, r)
 	case strings.HasPrefix(p, "/api/integrations/fastread/"):
 		e = s.fastreadIntegration(w, r, p)
 	case p == "/api/integrations/fastresearch/workspace":
@@ -246,6 +249,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		var result map[string]any
 		result, e = s.AI.Run(r.Context(), strings.TrimPrefix(p, "/api/"), req)
 		if e == nil {
+			s.recordActivity(r, "ai_runs", 1)
+			if p == "/api/summary-brief" || p == "/api/field-briefing" {
+				s.recordActivity(r, "digests_generated", 1)
+			}
 			reply(w, r, 200, result)
 		}
 	case p == "/api/fastread":
@@ -289,6 +296,7 @@ func (s *Server) catalogHTTP(w http.ResponseWriter, r *http.Request, p string) e
 		if err != nil {
 			return err
 		}
+		s.recordActivity(r, "digests_generated", 1)
 		reply(w, r, 200, report)
 	case "/api/entities":
 		return s.entity(w, r)

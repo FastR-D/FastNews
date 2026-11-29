@@ -235,6 +235,7 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request, p string) error
 		return store.Fail(405, "Method not allowed")
 	}
 	generated := false
+	articlesRead := int64(0)
 	if r.Method == "PUT" {
 		if e = s.csrf(r, v.CSRF); e != nil {
 			return e
@@ -274,6 +275,15 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request, p string) error
 				return store.Fail(400, "设置格式无效")
 			}
 			e = s.Store.Set(v.UserID, name, settings)
+			// Saved reading lists, filters and queries use the settings endpoint.
+			if e == nil {
+				for _, key := range []string{"readingList", "filters", "queries"} {
+					if value, ok := settings[key]; ok && value != nil {
+						s.recordActivity(r, "bookmarks_saved", 1)
+						break
+					}
+				}
+			}
 		case "inbox":
 			var ids []string
 			if len(body) != 1 || json.Unmarshal(body["readIds"], &ids) != nil || len(ids) > 1000 {
@@ -291,7 +301,8 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request, p string) error
 					}
 				}
 				for _, item := range items {
-					if set[catalog.Str(item, "id")] {
+					if set[catalog.Str(item, "id")] && item["read"] != true {
+						articlesRead++
 						item["read"] = true
 					}
 				}
@@ -301,6 +312,9 @@ func (s *Server) content(w http.ResponseWriter, r *http.Request, p string) error
 		if e != nil {
 			return e
 		}
+	}
+	if articlesRead > 0 {
+		s.recordActivity(r, "articles_read", articlesRead)
 	}
 	if name == "inbox" && r.Method == "GET" {
 		generated, e = s.daily(r, v.UserID)

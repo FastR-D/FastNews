@@ -1,5 +1,5 @@
 import CollectionDate from '../components/CollectionDate'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '@fastrd/ui-react'
 import {
@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { api, message, safeURL } from '../api'
 import { useApp } from '../context'
+import { reportActivity } from '../telemetry'
 import type { NewsArticle } from '../types'
 import { Busy, ErrorMessage, Pagination, Panel, ReportList } from '../components/Common'
 import NewsArchive from '../components/NewsArchive'
@@ -27,7 +28,8 @@ import { ArticleMeta, articleScore, NewsReader, newsChannels } from '../componen
 
 const pageSize = 20
 export default function News() {
-  const { catalog } = useApp()
+  const { catalog, profile } = useApp()
+  const lastRead = useRef('')
   const [params, setParams] = useSearchParams()
   const requestedDate = params.get('date') || ''
   const kind = newsChannels[params.get('channel') || ''] ? params.get('channel')! : 'all'
@@ -111,6 +113,16 @@ export default function News() {
     ? filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize)
     : recommended.slice(0, 10)
   const active = articles.find((a) => (a._id || a.link) === reading)
+  const articleID = active?._id || active?.link
+  useEffect(() => {
+    if (!reading) lastRead.current = ''
+    if (busy || !profile?.userId || profile.source === 'research' || !articleID) return
+    const key = `${profile.userId}:${articleID}`
+    // Keep this in the page: pinning the archive date remounts NewsReader.
+    if (lastRead.current === key) return
+    lastRead.current = key
+    reportActivity('articles_read', 1)
+  }, [profile?.userId, profile?.source, articleID, busy, reading])
   const readingIndex = filtered.findIndex((a) => (a._id || a.link) === reading)
   const readerURL = (a: NewsArticle) => {
     const next = new URLSearchParams(params)

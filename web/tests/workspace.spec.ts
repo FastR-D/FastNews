@@ -1010,3 +1010,56 @@ test('conference calendar filters pages and converts source timezone without inv
   await page.screenshot({ path: `test-results/${info.project.name}-calendar.png`, fullPage: true })
   await expect(page.getByRole('button', { name: '同步日程', exact: true })).toHaveCount(0)
 })
+
+test('telemetry tracks authenticated reading and pauses hidden or idle activity', async ({
+  page,
+  baseURL,
+}) => {
+  const events: { metric_type: string; value: number }[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/telemetry/activity')) {
+      expect(request.headers()['x-csrf-token']).toBeTruthy()
+      events.push(request.postDataJSON())
+    }
+  })
+  await page.clock.install()
+  await visit(page, baseURL, '')
+  await expect(page.getByRole('heading', { name: '研究工作台', exact: true })).toBeVisible()
+  await page.clock.runFor(12_000)
+  expect(events).toHaveLength(0)
+  await login(page, baseURL)
+  await visit(page, baseURL, 'updates/?view=all')
+  const rows = page.getByTestId('news-row')
+  await expect(rows.first()).toBeVisible()
+  await rows.first().getByRole('link', { name: '阅读导读', exact: true }).click()
+  await expect(page.getByTestId('news-reader')).toBeVisible()
+  await expect
+    .poll(() => events.filter((event) => event.metric_type === 'articles_read'))
+    .toEqual([{ metric_type: 'articles_read', value: 1 }])
+  await page.getByRole('button', { name: '舒适字号' }).click()
+  await page.clock.runFor(12_000)
+  await expect.poll(() => events.some((event) => event.metric_type === 'active_seconds')).toBe(true)
+  expect(events.filter((event) => event.metric_type === 'articles_read')).toHaveLength(1)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.runFor(1000)
+  const hiddenCount = events.length
+  await page.clock.runFor(30_000)
+  expect(events).toHaveLength(hiddenCount)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.runFor(70_000)
+  await expect.poll(() => events.length).toBeGreaterThan(hiddenCount)
+  const idleCount = events.length
+  await page.clock.runFor(30_000)
+  expect(events).toHaveLength(idleCount)
+  for (const event of events) {
+    expect(Number.isInteger(event.value)).toBe(true)
+    expect(event.value).toBeGreaterThan(0)
+    expect(event.value).toBeLessThanOrEqual(event.metric_type === 'active_seconds' ? 300 : 20)
+  }
+})
