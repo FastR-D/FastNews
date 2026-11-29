@@ -37,7 +37,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [notice, notify] = useState('')
   const [attempt, setAttempt] = useState(0)
-  useActivityTelemetry(!!profile?.userId && profile.source !== 'research')
+  useActivityTelemetry(profile?.userId && profile.source !== 'research' ? profile.userId : null)
   useEffect(() => {
     const expire = () => {
       setProfile(null)

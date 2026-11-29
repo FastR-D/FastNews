@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"sync"
 	"testing"
 	"time"
@@ -17,7 +18,9 @@ func TestTelemetryBatchAndSchema(t *testing.T) {
 	batches := make(chan []ActivityEvent, 4)
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, secret, ok := r.BasicAuth()
-		if !ok || id != "news" || secret != "secret" {
+		id, _ = url.QueryUnescape(id)
+		secret, _ = url.QueryUnescape(secret)
+		if !ok || id != "news" || secret != "secret+%: space" {
 			t.Error("incorrect Basic Auth")
 		}
 		if r.Method != "POST" || r.URL.Path != "/prefix/api/v1/telemetry/events" || r.Header.Get("Content-Type") != "application/json" {
@@ -35,7 +38,7 @@ func TestTelemetryBatchAndSchema(t *testing.T) {
 		w.WriteHeader(200)
 	}))
 	defer upstream.Close()
-	reporter := newTelemetry(config.Config{CASIssuer: upstream.URL + "/prefix/", CASClientID: "news", CASSecret: "secret"}, func(_ context.Context, hash string) (string, error) {
+	reporter := newTelemetry(config.Config{CASIssuer: upstream.URL + "/prefix/", CASClientID: "news", CASSecret: "secret+%: space"}, func(_ context.Context, hash string) (string, error) {
 		if hash != "session-hash" {
 			t.Error("unexpected identity", hash)
 		}
@@ -87,7 +90,7 @@ func TestTelemetryTimerAndClose(t *testing.T) {
 		received <- body.Events
 	}))
 	defer upstream.Close()
-	reporter := newTelemetry(config.Config{CASIssuer: upstream.URL, CASClientID: "news", CASSecret: "secret"}, func(_ context.Context, hash string) (string, error) {
+	reporter := newTelemetry(config.Config{CASIssuer: upstream.URL, CASClientID: "news", CASSecret: "secret+%: space"}, func(_ context.Context, hash string) (string, error) {
 		if hash == "unlinked" {
 			return "", errors.New("no link")
 		}
@@ -127,7 +130,7 @@ func TestTelemetryDoesNotBlockOnSlowUpstreamOrFullQueue(t *testing.T) {
 		w.WriteHeader(503)
 	}))
 	defer upstream.Close()
-	reporter := newTelemetry(config.Config{CASIssuer: upstream.URL, CASClientID: "news", CASSecret: "secret"}, func(context.Context, string) (string, error) { return "subject", nil }, time.Hour)
+	reporter := newTelemetry(config.Config{CASIssuer: upstream.URL, CASClientID: "news", CASSecret: "secret+%: space"}, func(context.Context, string) (string, error) { return "subject", nil }, time.Hour)
 	defer reporter.Close()
 	defer close(release)
 	for range 20 {
@@ -156,7 +159,7 @@ func TestTelemetryDoesNotBlockOnSlowUpstreamOrFullQueue(t *testing.T) {
 }
 
 func TestTelemetryUnconfigured(t *testing.T) {
-	for _, c := range []config.Config{{}, {CASIssuer: "https://example.com", CASClientID: "news"}, {CASClientID: "news", CASSecret: "secret"}, {CASIssuer: "https://example.com", CASSecret: "secret"}} {
+	for _, c := range []config.Config{{}, {CASIssuer: "https://example.com", CASClientID: "news"}, {CASClientID: "news", CASSecret: "secret+%: space"}, {CASIssuer: "https://example.com", CASSecret: "secret+%: space"}} {
 		reporter := NewTelemetry(c, nil)
 		if reporter != nil {
 			t.Fatal("started with missing configuration")
