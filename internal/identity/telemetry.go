@@ -172,6 +172,7 @@ func (t *Telemetry) flush(batch []pendingActivity) {
 		}
 		req.SetBasicAuth(url.QueryEscape(t.config.CASClientID), url.QueryEscape(t.config.CASSecret))
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-FastCAS-Activity-Aggregation", "daily")
 		resp, err := t.client.Do(req)
 		if err != nil {
 			return
