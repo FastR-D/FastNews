@@ -40,7 +40,7 @@ for days in (0, 1, 8, 31):
                  link=f"https://example.org/news/{date}/{i}", source="openai" if i % 2 else "krebs",
                  description="Research fixture for LLM agents and software security.", published=date + "T00:00:00Z") for i in range(24)]
     for i in range(16):
-        news.append(dict(_id=f"https://arxiv.org/abs/2611.{days * 100 + i:05d}", title=f"Example Coding Agents Benchmark {date} {i}",
+        news.append(dict(_id=f"https://arxiv.org/abs/2611.{days * 100 + i:05d}", title=f"Example Coding Agents Benchmark {date} #{i:03d}",
                          link=f"https://arxiv.org/abs/2611.{days * 100 + i:05d}", author="Alice Example",
                          source="arxiv_cs_ai" if i % 2 else "arxiv_cs_se", categories=["cs.AI" if i % 2 else "cs.SE"],
                          description="Abstract: We study coding agents with large language models for software engineering and program repair. Test-only synthetic record.",
