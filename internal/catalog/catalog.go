@@ -248,7 +248,7 @@ func (c *Catalog) Papers() ([]Paper, error) {
 				continue
 			}
 			known[id] = true
-			v := Paper{ID: id, Source: "top-conf", Title: Str(row, "title"), Author: Str(row, "author"), Year: year, Conference: m[1], Venue: First(Str(row, "venue"), Labels[m[1]]), Category: "Uncategorized", Link: First(Str(row, "link"), id), Summary: Clip(Str(row, "description"), 1200), SearchSummary: Str(row, "description"), SummaryStatus: "source"}
+			v := Paper{ID: id, Source: "top-conf", Title: Str(row, "title"), Author: Str(row, "author"), Year: year, Conference: m[1], Venue: First(Str(row, "venue"), Labels[m[1]]), Category: First(Str(row, "area_zh"), Str(row, "primary_area"), "Uncategorized"), Link: First(Str(row, "link"), id), Summary: Clip(Str(row, "description"), 1200), SearchSummary: Str(row, "description"), SummaryStatus: "source"}
 			DecoratePaper(&v, row)
 			out = append(out, v)
 		}

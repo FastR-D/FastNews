@@ -18,6 +18,7 @@ type PaperRequest struct {
 	Conference string
 	Year       int
 	URLs       []string
+	Root       string
 }
 
 type sourceAdapter struct {
@@ -46,6 +47,7 @@ func NewPaperSources() map[string]PaperSource {
 		"dblp": structured, "openreview": structured,
 		"pmlr": proceedings, "neurips-proceedings": proceedings,
 		"researchr":        sourceAdapter{researchrURLs, fetchResearchr},
+		"iclr-snapshot":    sourceAdapter{snapshotURLs, fetchSnapshot},
 		"iclr-proceedings": sourceAdapter{iclrProceedingsURLs, fetchICLRProceedings},
 	}
 }
@@ -87,7 +89,7 @@ func (p *Pipeline) FetchConference(ctx context.Context, conf string, year int, o
 	if len(urls) == 0 {
 		return fmt.Errorf("paper source has no endpoint")
 	}
-	rows, err := source.Fetch(ctx, PaperRequest{conf, year, urls})
+	rows, err := source.Fetch(ctx, PaperRequest{conf, year, urls, p.Config.Root})
 	if err != nil {
 		return err
 	}

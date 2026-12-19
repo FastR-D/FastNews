@@ -192,7 +192,7 @@ FASTNEWS_PUBLIC_PATH=/news FASTNEWS_PORT=8788 ./bin/fastnews serve
 | ICSE、FSE | researchr 2026 官方研究轨道 | 收录录用列表，保留作者单位；不把混合议程当作研究论文 |
 | ASE、ISSTA | researchr 2025 官方 Research Papers | 已核验 246 / 107 篇；替代 DBLP 的反爬验证通路；索引不含原始摘要时不伪造 |
 | ICSE、ASE、ISSTA | DBLP 指定会议流及年份 | 书目无摘要，可能含其他轨道，保留 venue；2026-11-28 生产服务器收到 HTTP 202 反爬页，仍可手动选择但不作为 ASE/ISSTA 默认 |
-| ICLR | 官方论文集 2024–2026，或 OpenReview 按年 Conference venue | 官方论文集摘要分批补全；OpenReview 校验正式录用 venue |
+| ICLR | 官方论文集 2024–2026，或 OpenReview 按年 Conference venue，2027 可用[公开决定快照](docs/paper-collection.md) | 官方论文集摘要分批补全；OpenReview 校验正式录用 venue |
 | ICML | PMLR 2022–2025 对应官方卷 | 卷索引和 RSS 摘要以论文链接匹配、校验完整集合 |
 | NeurIPS | 官方论文集 2022–2025 | 严格主会轨道；详情页校验年份、卷与 PDF 身份后补全摘要 |
 

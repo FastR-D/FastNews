@@ -30,7 +30,7 @@ func job(ctx context.Context, c config.Config, command string, args []string) er
 	day := fs.String("date", "", "article date")
 	conf := fs.String("conference", "usenix", "conference identifier")
 	year := fs.Int("year", 2026, "conference year")
-	provider := fs.String("provider", "", "paper source adapter (researchr/dblp/openreview/pmlr/neurips-proceedings/html)")
+	provider := fs.String("provider", "", "paper source adapter (researchr/dblp/openreview/iclr-snapshot/iclr-proceedings/pmlr/neurips-proceedings/html)")
 	topic := fs.String("topic", "", "topic to report after collection (full corpus is retained)")
 	rawURL := fs.String("url", "", "override official source URL")
 	days := fs.Int("days", 7, "weekly report window")

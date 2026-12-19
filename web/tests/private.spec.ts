@@ -560,6 +560,18 @@ test('administrator selects conference year and pipeline then queues work in pro
   await dialog.getByRole('button', { name: '加入任务队列' }).click()
   await expect(dialog).not.toBeVisible()
   expect(received).toMatchObject({ conference: 'icml', year: 2024, provider: 'pmlr', mode: 'full' })
+  await page.getByRole('button', { name: '采集与整理', exact: true }).click()
+  await dialog.getByRole('combobox', { name: '采集会议' }).selectOption('iclr')
+  await expect(dialog.getByRole('combobox', { name: '采集年份' })).toHaveValue('2027')
+  await expect(dialog.getByRole('combobox', { name: '会议处理步骤' })).toHaveValue('index')
+  await dialog.getByRole('button', { name: '加入任务队列' }).click()
+  await expect(dialog).not.toBeVisible()
+  expect(received).toMatchObject({
+    conference: 'iclr',
+    year: 2027,
+    provider: 'iclr-snapshot',
+    mode: 'index',
+  })
   await page.goto('/admin/jobs/')
   await expect(page.getByRole('region', { name: '会议日程定时同步' })).toContainText('每 24 小时')
   await page.goto('/calendar/')

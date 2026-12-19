@@ -38,7 +38,8 @@ func TestConferenceQueueAuthorizationValidationAndWorker(t *testing.T) {
 	original := http.DefaultTransport
 	http.DefaultTransport = conferenceTransport{original}
 	defer func() { http.DefaultTransport = original }()
-	for range 2 {
+	for _, mode := range []string{"collect", "index"} {
+		input["mode"] = mode
 		status, result, _ := h.request(t, "POST", "/api/admin/collection/conference", input, h.csrf, true)
 		if status != 202 {
 			t.Fatal(status, result)
@@ -47,6 +48,10 @@ func TestConferenceQueueAuthorizationValidationAndWorker(t *testing.T) {
 		if run["status"] != "completed" {
 			t.Fatal(run)
 		}
+	}
+	report, err := h.app.Catalog.ReadReport("top-conf/data/report/ASE_2025_Report.json")
+	if err != nil || len(report.Content) != 1 || len(report.Content[0].Children) != 2 {
+		t.Fatal(report, err)
 	}
 	rows, err := h.app.Catalog.ConferenceRows("ase", 2025)
 	if err != nil || len(rows) != 1 {

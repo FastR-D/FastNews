@@ -26,14 +26,14 @@ func (s *Server) enqueueConference(w http.ResponseWriter, r *http.Request, actor
 	if _, err := jobs.ValidateConferenceSource(in.Conference, in.Year, in.Provider); err != nil {
 		return store.Fail(400, err.Error())
 	}
-	if in.Mode != "collect" && in.Mode != "full" && in.Mode != "summarize" {
+	if in.Mode != "collect" && in.Mode != "full" && in.Mode != "summarize" && in.Mode != "index" {
 		return store.Fail(400, "请选择采集或整理步骤")
 	}
 	if in.AbstractLimit < 0 || in.AbstractLimit > 1000 {
 		return store.Fail(400, "摘要补全上限应为 0 至 1000；0 表示全部")
 	}
 	meta := catalog.Conferences[in.Conference]
-	p := paperCollection{ID: fmt.Sprintf("paper-%s-%d-%s-%s-%d", in.Conference, in.Year, in.Provider, in.Mode, in.AbstractLimit), Name: fmt.Sprintf("%s %d · %s · %s", meta.Name, in.Year, in.Provider, map[string]string{"collect": "采集", "full": "采集并整理", "summarize": "整理已有论文"}[in.Mode]), Domain: meta.Domain, Conference: in.Conference, Provider: in.Provider, Year: in.Year, Mode: in.Mode, AbstractLimit: in.AbstractLimit}
+	p := paperCollection{ID: fmt.Sprintf("paper-%s-%d-%s-%s-%d", in.Conference, in.Year, in.Provider, in.Mode, in.AbstractLimit), Name: fmt.Sprintf("%s %d · %s · %s", meta.Name, in.Year, in.Provider, map[string]string{"index": "采集并生成分类报告", "collect": "采集", "full": "采集并整理", "summarize": "整理已有论文"}[in.Mode]), Domain: meta.Domain, Conference: in.Conference, Provider: in.Provider, Year: in.Year, Mode: in.Mode, AbstractLimit: in.AbstractLimit}
 	return s.enqueueTask(w, r, collectionQueueItem{Source: p.ID, Name: p.Name, Paper: &p, RequestedBy: actor})
 }
 

@@ -381,11 +381,11 @@ func (s *Server) runCollection(ctx context.Context, cancel context.CancelFunc, s
 			jobErr = step("summarize-conf", func() error {
 				return pipeline.RunConferenceJob(ctx, "summarize-conf", paper.Conference, paper.Year, 0, "")
 			})
-			if jobErr == nil {
-				jobErr = step("conference-report", func() error {
-					return pipeline.RunConferenceJob(ctx, "conference-report", paper.Conference, paper.Year, 0, "")
-				})
-			}
+		}
+		if jobErr == nil && (paper.Mode == "full" || paper.Mode == "summarize" || paper.Mode == "index") {
+			jobErr = step("conference-report", func() error {
+				return pipeline.RunConferenceJob(ctx, "conference-report", paper.Conference, paper.Year, 0, "")
+			})
 		}
 		after, _ := pipeline.Catalog.ConferenceRows(paper.Conference, paper.Year)
 		event.Fetched, event.Added = len(after), max(0, len(after)-len(before))

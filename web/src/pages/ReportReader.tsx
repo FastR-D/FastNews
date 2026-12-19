@@ -26,6 +26,8 @@ function renderNode(node: DocumentNode, index: number): ReactNode {
         <PaperCard paper={node.catalogPaper} />
       </div>
     )
+  if (node.tag === 'section' && (node.children?.length || 0) > 60)
+    return <ReportSection key={node.id} node={node} />
   if (!node.tag) return node.text || ''
   if (!allowed.has(node.tag)) return null
   const href = node.href?.startsWith('#report-') ? node.href : safeURL(node.href)
@@ -42,6 +44,21 @@ function renderNode(node: DocumentNode, index: number): ReactNode {
     props,
     ...(node.children || []).map(renderNode),
     node.paper ? <ReportPaperAction key="read" paper={node.paper} /> : null,
+  )
+}
+// Keep full-document search and the table of contents while bounding initial DOM size.
+function ReportSection({ node }: { node: DocumentNode }) {
+  const [limit, setLimit] = useState(21)
+  const children = node.children || []
+  return (
+    <section id={node.id}>
+      {children.slice(0, limit).map(renderNode)}
+      {children.length > limit && (
+        <ReadingButton variant="quiet" onClick={() => setLimit(limit + 50)}>
+          继续显示（剩余 {children.length - limit} 篇）
+        </ReadingButton>
+      )}
+    </section>
   )
 }
 function nodeText(node: DocumentNode): string {

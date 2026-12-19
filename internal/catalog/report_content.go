@@ -78,6 +78,7 @@ func (c *Catalog) ReadReport(path string) (ReportContent, error) {
 				if meta["summary"] != "" {
 					paper.Summary = meta["summary"]
 				}
+				paper.SearchSummary = ""
 				node.CatalogPaper = &paper
 			}
 			decorate(node.Children)

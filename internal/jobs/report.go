@@ -43,16 +43,28 @@ type reportData struct {
 	Papers                     []catalog.Paper
 	Categories                 []string
 	Base                       string
+	Overview                   []catalog.ReportNode
 }
 
 const reportTemplate = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>{{.Title}}</title><style>body{font:14px/1.8 sans-serif;max-width:900px;margin:auto;padding:32px}h1{font-size:26px}h2{font-size:20px}h3{font-size:17px}article{margin:24px 0;break-inside:avoid}a{color:inherit;text-decoration:none}@page{size:A4;margin:18mm}</style><h1>{{.Title}}</h1>{{$papers:=.Papers}}{{range .Categories}}{{$category:=.}}<h2>{{.}}</h2>{{range $papers}}{{if eq .Category $category}}<article><h3>{{.Title}}</h3><p>{{.Author}}</p><p>{{.Summary}}</p></article>{{end}}{{end}}{{end}}</html>`
 
 func (p *Pipeline) render(data reportData, file string, pdf bool) error {
-	var content []catalog.ReportNode
+	content := data.Overview
+	large := len(data.Papers) > 2000
+	grouped := make(map[string][]catalog.Paper)
+	for _, paper := range data.Papers {
+		grouped[paper.Category] = append(grouped[paper.Category], paper)
+	}
 	for i, category := range data.Categories {
 		section := catalog.ReportNode{Tag: "section", ID: fmt.Sprintf("report-category-%d", i), Children: []catalog.ReportNode{{Tag: "h2", Children: []catalog.ReportNode{{Text: category}}}}}
-		for _, paper := range data.Papers {
-			if paper.Category != category {
+		if large {
+			section.Children[0].Children[0].Text = fmt.Sprintf("%s · %d 篇", category, len(grouped[category]))
+		}
+		for _, paper := range grouped[category] {
+			// The reader resolves IDs against the corpus. Avoid duplicating abstracts
+			// and article markup in conference indexes with thousands of papers.
+			if large {
+				section.Children = append(section.Children, catalog.ReportNode{Tag: "article", Paper: map[string]string{"id": paper.ID, "title": paper.Title, "url": paper.Link}})
 				continue
 			}
 			item := catalog.ReportNode{Tag: "article", Paper: map[string]string{"id": paper.ID, "title": paper.Title, "authors": paper.Author, "summary": paper.Summary, "url": paper.Link, "venue": paper.Venue, "year": fmt.Sprint(paper.Year)}}
@@ -156,7 +168,17 @@ func (p *Pipeline) ConferenceReport(conf string, year int, pdf bool) error {
 	}
 	sort.Strings(cats)
 	filename := strings.ToUpper(conf) + fmt.Sprintf("_%d_Report.json", year)
-	return p.render(reportData{Title: fmt.Sprintf("%s %d", catalog.Labels[conf], year), Subtitle: "顶会论文分类与中文深度摘要", Generated: time.Now().UTC().Format(time.RFC3339), Papers: out, Categories: cats, Base: p.Config.PublicPath}, filepath.Join(p.Config.Root, "top-conf/data/report", filename), pdf)
+	var overview []catalog.ReportNode
+	if conf == "iclr" && year == 2027 {
+		rows, err := p.Catalog.ConferenceRows(conf, year)
+		if err != nil {
+			return err
+		}
+		if len(rows) == snapshotAccepted && len(out) == snapshotAccepted && catalog.Str(rows[0], "provider") == "iclr-snapshot" {
+			overview = snapshotOverview(rows)
+		}
+	}
+	return p.render(reportData{Overview: overview, Title: fmt.Sprintf("%s %d", catalog.Labels[conf], year), Subtitle: "顶会论文分类与中文深度摘要", Generated: time.Now().UTC().Format(time.RFC3339), Papers: out, Categories: cats, Base: p.Config.PublicPath}, filepath.Join(p.Config.Root, "top-conf/data/report", filename), pdf)
 }
 func (p *Pipeline) Weekly(days int, pdf bool) error {
 	dates, e := p.Catalog.Dates()

@@ -39,12 +39,16 @@ export default function ConferenceCollection({
           result.conferences[0]
         if (!selected) return
         setConference(selected.id)
-        setProvider(selected.sources[0].provider)
+        const next =
+          selected.sources.find((s) => s.years?.includes(Number(initialYear))) ??
+          (initialYear ? selected.sources.find((s) => !s.years) : undefined) ??
+          selected.sources[0]
+        setProvider(next.provider)
+        setMode(next.provider === 'iclr-snapshot' ? 'index' : 'collect')
         setYear(
-          initialYear &&
-            (!selected.sources[0].years || selected.sources[0].years.includes(Number(initialYear)))
+          initialYear && (!next.years || next.years.includes(Number(initialYear)))
             ? initialYear
-            : String(selected.sources[0].years?.[0] || new Date().getFullYear()),
+            : String(next.years?.[0] || new Date().getFullYear()),
         )
       })
       .catch((e) => {
@@ -110,6 +114,7 @@ export default function ConferenceCollection({
                   const selected = conferences.find((c) => c.id === e.target.value)!
                   setConference(selected.id)
                   setProvider(selected.sources[0].provider)
+                  setMode(selected.sources[0].provider === 'iclr-snapshot' ? 'index' : 'collect')
                   setYear(String(selected.sources[0].years?.[0] || new Date().getFullYear()))
                 }}
               >
@@ -152,6 +157,7 @@ export default function ConferenceCollection({
                 onChange={(e) => {
                   const next = current!.sources.find((s) => s.provider === e.target.value)!
                   setProvider(next.provider)
+                  setMode(next.provider === 'iclr-snapshot' ? 'index' : 'collect')
                   if (next.years && !next.years.includes(Number(year)))
                     setYear(String(next.years[0]))
                 }}
@@ -172,6 +178,7 @@ export default function ConferenceCollection({
                 onChange={(e) => setMode(e.target.value)}
               >
                 <option value="collect">采集论文与原始摘要</option>
+                <option value="index">采集 → 生成分类报告（不调用模型）</option>
                 <option value="full">采集 → AI 分类总结 → 生成报告</option>
                 <option value="summarize">整理已有论文 → 生成报告</option>
               </Select>
@@ -191,9 +198,15 @@ export default function ConferenceCollection({
                   </Select>
                 </label>
               )}
-            {mode !== 'collect' && (
+            {mode === 'index' && (
               <p className="conference-source-note conference-wide">
-                使用管理员配置的论文总结模型；逐篇保存，后续任务跳过未变化的论文。
+                使用已有总结或原始摘要，缺少分类的论文归入未分类。报告将更新到顶会报告库。
+              </p>
+            )}
+            {(mode === 'full' || mode === 'summarize') && (
+              <p className="conference-source-note conference-wide">
+                使用管理员配置的论文总结模型；逐篇保存，单次限时 30
+                分钟。超时后选择「整理已有论文」继续。
               </p>
             )}
           </fieldset>

@@ -48,3 +48,18 @@ Edge 中核对的官方来源：
 所有语料、摘要和报告都只写 `FASTNEWS_ROOT` 下的忽略目录；仓库不包含采集结果，发布包也不包含它们。测试使用小型合成数据和来源响应夹具。
 
 历史作者文本支持「姓名（单位）」、括号内逗号/嵌套括号、多位作者共用末尾单位及分号分组。优先使用发布者原始作者字段，避免用生成总结中的人名推断身份。人名与单位独立链接；旧的机构作者链接在机构已有论文且没有同名学者时规范为机构路径。
+
+## ICLR 2027 录用快照
+
+管理员在「顶会报告 → 采集与整理」选择 ICLR，默认使用 2027 年录用快照与「采集 → 生成分类报告」。任务会重新校验并导入服务器预置的固定快照，按投稿主领域生成站内报告，不调用模型。可另选 OpenReview 实时接口或 AI 分类总结。快照不会随上游更新，不提供作者。报告按决定为 Accept 的论文统计，以有决定的投稿为分母，排除 Conditional Accept，保留论坛链接、许可、关键词和原始摘要。原文版权归各论文作者，数据来自 [nielsr 的公开 OpenReview 快照](https://huggingface.co/datasets/nielsr/iclr-2027-reviews/tree/2326cc2c1059e9ea8188fb7261a58d031c462ce4/data)。
+
+新部署需先准备缓存。下载固定版本的 submissions.parquet 和 notes.parquet，在有 Python 3.10+ 和 pyarrow 的环境运行以下命令。脚本验证两份文件的 SHA256、投稿编号和论坛 ID，仅输出录用论文元数据，无需部署 Python 或评审原文。
+
+```sh
+python3 scripts/prepare-iclr2027.py submissions.parquet notes.parquet iclr_2027.jsonl
+install -Dm600 iclr_2027.jsonl "$FASTNEWS_ROOT/top-conf/data/snapshots/iclr_2027.jsonl"
+fastnews fetch-conf --conference iclr --year 2027 --provider iclr-snapshot
+fastnews conference-report --conference iclr --year 2027
+```
+
+缓存缺失或校验失败会中止任务，不覆盖已有数据。Web 队列的 index 模式对应采集后直接生成报告，已有 AI 总结仍可用，其他论文显示原始摘要。大型报告保存论文标识和原文链接，阅读时从同一语料库加载摘要，迁移时需保留语料目录。
