@@ -564,6 +564,7 @@ test('administrator selects conference year and pipeline then queues work in pro
   await dialog.getByRole('combobox', { name: '采集会议' }).selectOption('iclr')
   await expect(dialog.getByRole('combobox', { name: '采集年份' })).toHaveValue('2027')
   await expect(dialog.getByRole('combobox', { name: '会议处理步骤' })).toHaveValue('index')
+  await expect(dialog).toContainText('会议任务不限制总时长')
   await dialog.getByRole('button', { name: '加入任务队列' }).click()
   await expect(dialog).not.toBeVisible()
   expect(received).toMatchObject({

@@ -179,3 +179,26 @@ func TestCalendarFirstRunThenDailyAndPreserveSnapshotOnFailure(t *testing.T) {
 		t.Fatal(retained, err)
 	}
 }
+
+func TestCollectionDeadlineAndCancellation(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		targets []collectionTarget
+		bounded bool
+	}{
+		{"news", []collectionTarget{{}}, true},
+		{"calendar", []collectionTarget{{Calendar: true}}, true},
+		{"full", []collectionTarget{{Paper: &paperCollection{Mode: "full"}}}, false},
+		{"resume", []collectionTarget{{Paper: &paperCollection{Mode: "summarize"}}}, false},
+		{"mixed", []collectionTarget{{}, {Paper: &paperCollection{Mode: "collect"}}}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := collectionContext(tc.targets)
+			_, bounded := ctx.Deadline()
+			cancel()
+			if bounded != tc.bounded || ctx.Err() != context.Canceled {
+				t.Fatalf("bounded=%v, after cancel=%v", bounded, ctx.Err())
+			}
+		})
+	}
+}

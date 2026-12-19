@@ -265,6 +265,17 @@ func (s *Server) selectedCollectionSources(selection string) ([]collectionTarget
 	return selected, nil
 }
 
+// Paper batches checkpoint individual papers and can take hours. Keep cancellation
+// and per-request timeouts without imposing a deadline on the entire batch.
+func collectionContext(targets []collectionTarget) (context.Context, context.CancelFunc) {
+	for _, target := range targets {
+		if target.Paper != nil {
+			return context.WithCancel(context.Background())
+		}
+	}
+	return context.WithTimeout(context.Background(), 30*time.Minute)
+}
+
 // beginCollection is called with the manager lock held by either trigger.
 func (s *Server) beginCollection(selection, trigger, actor string, selected []collectionTarget, queueIDs ...string) (collectionRun, error) {
 	m := s.collection
@@ -297,7 +308,7 @@ func (s *Server) beginCollection(selection, trigger, actor string, selected []co
 			return collectionRun{}, err
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	ctx, cancel := collectionContext(selected)
 	m.cancel, m.done = cancel, make(chan struct{})
 	go s.runCollection(ctx, cancel, selected)
 	return run, nil

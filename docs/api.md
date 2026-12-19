@@ -61,7 +61,7 @@
 - `POST /api/admin/collection`：`{"source":"all|security|ai|arxiv|已启用信源ID"}`，返回 202 和任务。只读取服务端信源配置，不接受 URL 或命令。
 - `POST /api/admin/collection/{id}/cancel`：停止当前任务；保留已写入的条目。
 
-所有接口检查管理员会话，写操作额外校验 CSRF。同一服务实例只能运行一个采集任务，重复启动返回 409；任务最多运行 30 分钟。状态包括 running/stopping/completed/partial/failed/cancelled/interrupted，各信源提供读取、过期和新增条数及错误。任务历史原子写入账号数据目录的 `collection-runs.json`（0600），重启将未结束任务标记为中断。页面每 2.5 秒更新，监控本服务定时触发和工作台手动触发的采集；外部 CLI、GitHub Actions 和其他机器任务不在此列表中。
+所有接口检查管理员会话，写操作额外校验 CSRF。同一服务实例只能运行一个采集任务，重复启动返回 409；包含会议论文的任务（含混合采集）不限制总时长，纯资讯和日程任务仍限 30 分钟。单次网络和模型请求保留各自的超时。状态包括 running/stopping/completed/partial/failed/cancelled/interrupted，各信源提供读取、过期和新增条数及错误。任务历史原子写入账号数据目录的 `collection-runs.json`（0600），重启将未结束任务标记为中断。页面每 2.5 秒更新，监控本服务定时触发和工作台手动触发的采集；外部 CLI、GitHub Actions 和其他机器任务不在此列表中。
 
 `POST /api/admin/collection/schedule` 保存 `{enabled,intervalHours,source}`，间隔 1–168 小时，仍要求管理员与 CSRF。首次启动默认立即采集一次，此后每 6 小时运行；管理员可以修改频率/范围、暂停或恢复。配置保存在账号数据目录 `collection-schedule.json`（0600），与浏览器是否打开无关。服务每 30 秒检查到期任务；当前有采集时等待其结束再执行，服务离线期间错过多个周期只补采一次。手动补采不改变下次定时时间，修改计划从保存时重新计时。记录的 `trigger` 区分 `scheduled/manual`；生产只在一个服务实例启用调度，多实例的其他进程可设置 `FASTNEWS_COLLECTION_DISABLED=true`。
 

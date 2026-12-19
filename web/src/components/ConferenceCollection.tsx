@@ -205,10 +205,12 @@ export default function ConferenceCollection({
             )}
             {(mode === 'full' || mode === 'summarize') && (
               <p className="conference-source-note conference-wide">
-                使用管理员配置的论文总结模型；逐篇保存，单次限时 30
-                分钟。超时后选择「整理已有论文」继续。
+                使用管理员配置的论文总结模型，逐篇保存。中断后选择「整理已有论文」可从断点继续。
               </p>
             )}
+            <p className="conference-source-note conference-wide">
+              会议任务不限制总时长。关闭页面后仍会运行，可在进程管理中手动停止。
+            </p>
           </fieldset>
           <footer>
             <Link className="reading-action" to="/admin/jobs/">
