@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import ConferenceCollection from '../components/ConferenceCollection'
+import FastReadImportDialog from '../components/FastReadImportDialog'
 import { useSearchParams } from 'react-router-dom'
-import { Button, EmptyState, Select, TextField, Toolbar } from '@fastrd/ui-react'
+import { Button, Checkbox, EmptyState, Select, TextField, Toolbar } from '@fastrd/ui-react'
 import { Search } from 'lucide-react'
 import { api, message } from '../api'
 import { useApp } from '../context'
@@ -47,7 +48,29 @@ export default function Papers() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [related, setRelated] = useState<Paper[] | null>(null),
-    [ranking, setRanking] = useState(false)
+    [ranking, setRanking] = useState(false),
+    [selected, setSelected] = useState<Set<string>>(new Set()),
+    [importOpen, setImportOpen] = useState(false)
+  const titles: Record<string, string> = Object.fromEntries(
+    [...(related || papers), ...papers].map((p) => [p.id, p.title] as [string, string]),
+  )
+  const visiblePapers = related || papers
+  const allSelected = visiblePapers.length > 0 && visiblePapers.every((p) => selected.has(p.id))
+  function togglePaper(id: string, checked: boolean) {
+    setSelected((previous) => {
+      const next = new Set(previous)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+  function togglePage(checked: boolean) {
+    setSelected((previous) => {
+      const next = new Set(previous)
+      visiblePapers.forEach((p) => (checked ? next.add(p.id) : next.delete(p.id)))
+      return next
+    })
+  }
   useEffect(() => {
     const abort = new AbortController()
     setBusy(true)
@@ -271,10 +294,39 @@ export default function Papers() {
               <Button onClick={() => setRelated(null)}>返回论文列表</Button>
             </div>
           )}
+          <Toolbar label="批量导入">
+            <label className="flex items-center gap-2">
+              <Checkbox
+                aria-label="全选本页论文"
+                checked={allSelected}
+                onChange={(e) => togglePage(e.target.checked)}
+              />
+              {related ? '全选当前列表' : '全选本页'}
+            </label>
+            {selected.size > 0 && (
+              <>
+                <span className="ml-auto">已选 {selected.size} 篇</span>
+                <Button variant="quiet" onClick={() => setSelected(new Set())}>
+                  清空
+                </Button>
+                <Button variant="primary" onClick={() => setImportOpen(true)}>
+                  导入到 FastRead
+                </Button>
+              </>
+            )}
+          </Toolbar>
           {busy ? (
             <Busy />
           ) : (related || papers).length ? (
-            (related || papers).map((p) => <PaperCard key={p.id} paper={p} />)
+            (related || papers).map((p) => (
+              <PaperCard
+                key={p.id}
+                paper={p}
+                selectable
+                selected={selected.has(p.id)}
+                onSelect={(checked) => togglePaper(p.id, checked)}
+              />
+            ))
           ) : (
             <EmptyState title="没有符合筛选条件的论文" />
           )}
@@ -293,6 +345,16 @@ export default function Papers() {
           </Panel>
         </aside>
       </div>
+      <FastReadImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        paperIds={Array.from(selected)}
+        titles={titles}
+        onImported={() => {
+          setSelected(new Set())
+          setImportOpen(false)
+        }}
+      />
     </>
   )
 }

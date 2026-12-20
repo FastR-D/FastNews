@@ -22,7 +22,7 @@ import (
 func main() {
 	configDir := flag.String("config-dir", "", "directory containing token and runtime.json")
 	fastDeploy := flag.String("fastdeploy-dir", "", "trusted FastDeploy checkout on the server")
-	listen := flag.String("listen", "127.0.0.1:8790", "loopback listen address")
+	listen := flag.String("listen", "127.0.0.1:8791", "loopback listen address")
 	flag.Parse()
 	if err := serve(*configDir, *fastDeploy, *listen); err != nil {
 		slog.Error("deployment receiver stopped", "error", err)

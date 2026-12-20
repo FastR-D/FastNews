@@ -1063,3 +1063,58 @@ test('telemetry tracks authenticated reading and pauses hidden or idle activity'
     expect(event.value).toBeLessThanOrEqual(event.metric_type === 'active_seconds' ? 300 : 20)
   }
 })
+test('top conference papers batch import into a FastRead knowledge base', async ({
+  page,
+  baseURL,
+}) => {
+  await login(page, baseURL)
+  const listed = await page.request.get(route(baseURL, 'api/papers?source=top-conf&pageSize=12'))
+  const { papers } = await listed.json()
+  expect(papers.length).toBeGreaterThan(1)
+  const [first, second] = papers
+  let importBody: Record<string, unknown> | undefined
+  await page.route('**/api/integrations/fastread/knowledge-bases', (handler) =>
+    handler.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        enabled: true,
+        items: [{ id: 'kb-1', name: '测试知识库', paper_count: 0 }],
+      }),
+    }),
+  )
+  await page.route('**/api/integrations/fastread/import', async (handler) => {
+    importBody = handler.request().postDataJSON()
+    await handler.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        knowledge_base_id: 'kb-1',
+        batch_job_id: 'job-1',
+        read_url: 'http://127.0.0.1:3015',
+        results: [
+          { external_id: first.id, paper_id: 'p-1', created: true, pdf: 'queued' },
+          { external_id: second.id, paper_id: 'p-2', created: true, pdf: 'queued' },
+        ],
+      }),
+    })
+  })
+  await visit(page, baseURL, 'top-conf/')
+  await expect(page.getByTestId('paper-row')).toHaveCount(Math.min(12, papers.length))
+  await page.getByLabel(`选择论文 ${first.title}`, { exact: true }).check()
+  await page.getByLabel(`选择论文 ${second.title}`, { exact: true }).check()
+  await expect(page.getByText('已选 2 篇', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '导入到 FastRead', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '导入到 FastRead 知识库', exact: true })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('目标知识库', { exact: true })).toHaveValue('kb-1')
+  await expect(dialog.getByRole('checkbox', { name: /导入后自动智能整理/ })).not.toBeChecked()
+  await dialog.getByRole('button', { name: '导入 2 篇', exact: true }).click()
+  await expect(dialog.getByText('已提交 2 篇论文。')).toBeVisible()
+  expect(importBody?.knowledge_base_id).toBe('kb-1')
+  expect(importBody?.organize).toBe(false)
+  expect(importBody?.paper_ids).toEqual([first.id, second.id])
+  expect(typeof importBody?.idempotency_key).toBe('string')
+  await dialog.getByRole('button', { name: '完成', exact: true }).click()
+  await expect(page.getByText('已选 2 篇', { exact: true })).toHaveCount(0)
+})

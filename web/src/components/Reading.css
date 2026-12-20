@@ -586,6 +586,15 @@ textarea {
   background: var(--fastui-surface);
   box-shadow: 0 2px 6px rgb(20 25 40 / 3%);
 }
+.paper-card-selected {
+  border-color: var(--fastui-primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fastui-primary) 18%, transparent);
+}
+.paper-select {
+  display: flex;
+  align-items: center;
+  padding-top: 2px;
+}
 .paper-card-top {
   display: flex;
   justify-content: space-between;

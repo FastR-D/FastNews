@@ -2,7 +2,16 @@ import { PaperPeople } from './EntityLink'
 import { ReadingSurface } from './ReadingLayout'
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Badge, Button, EmptyState, Loading, ListRow, Toolbar } from '@fastrd/ui-react'
+import {
+  Alert,
+  Badge,
+  Button,
+  Checkbox,
+  EmptyState,
+  Loading,
+  ListRow,
+  Toolbar,
+} from '@fastrd/ui-react'
 import { ArrowUpRight, BookOpen, ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { api, message, safeURL } from '../api'
 import type { Paper, Report } from '../types'
@@ -110,7 +119,17 @@ export function Pagination({
     </Toolbar>
   )
 }
-export function PaperCard({ paper }: { paper: Paper }) {
+export function PaperCard({
+  paper,
+  selectable,
+  selected,
+  onSelect,
+}: {
+  paper: Paper
+  selectable?: boolean
+  selected?: boolean
+  onSelect?: (checked: boolean) => void
+}) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
   const href = safeURL(paper.link || paper.url)
@@ -131,8 +150,20 @@ export function PaperCard({ paper }: { paper: Paper }) {
     }
   }
   return (
-    <article data-testid="paper-row" className="paper-card">
+    <article
+      data-testid="paper-row"
+      className={`paper-card${selected ? ' paper-card-selected' : ''}`}
+    >
       <div className="paper-card-top">
+        {selectable && (
+          <span className="paper-select">
+            <Checkbox
+              aria-label={`选择论文 ${paper.title}`}
+              checked={!!selected}
+              onChange={(e) => onSelect?.(e.target.checked)}
+            />
+          </span>
+        )}
         <div className="paper-meta">
           <Badge>
             {paper.category && paper.category !== 'Uncategorized'

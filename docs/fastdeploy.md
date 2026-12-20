@@ -64,7 +64,7 @@ systemctl --user daemon-reload &&
 systemctl --user enable --now fastnews-deploy.service
 ```
 
-将 `deployments/nginx-upload.conf` 的精确路径配置加入部署域名的 **HTTPS** server 块，执行 `nginx -t` 后再 reload。接收器默认监听 `127.0.0.1:8790`，可以用 `--listen` 指定反代或 SSH relay 对应的回环地址和端口。只代理该路径，保持接收端口仅限回环。入口应直接到 TLS 反代，前置 CDN 的请求时限短于激活时间时可使用专用 TLS 域名。反代日志应排除 Authorization 请求头。
+单机部署时，将 `deployments/nginx-upload.conf` 的精确路径配置加入应用机的 **HTTPS** server 块，执行 `nginx -t` 后再 reload。接收器默认监听 `127.0.0.1:8791`，可以用 `--listen` 指定反代或 SSH relay 对应的回环地址和端口。若公网网关与应用机分开，可通过校验服务端证书的 HTTPS 转发该路径，或使用下方的回环中继。不要沿用公网 `:80` 的业务转发规则传送发布令牌，也不要开放接收端的回环端口。若前置代理的请求时限短于激活时间，需要单独为该路径调整超时。不要在反代日志里记录 Authorization 请求头。
 
 接收端令牌与运行配置由服务器管理员保管。GitHub production Environment 中的 `FASTNEWS_DEPLOY_URL` 变量和 `FASTNEWS_DEPLOY_TOKEN` Secret 用于 deploy job；其他项目共享的凭据不变。FastCAS、模型等密钥只放在服务器运行配置中。
 
@@ -91,6 +91,14 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://news.fastrd.io/__fastn
 ```
 
 保留现有 FastCAS 的 `FASTNEWS_FASTCAS_ISSUER`、`FASTNEWS_FASTCAS_CLIENT_ID`、`FASTNEWS_FASTCAS_CLIENT_SECRET` 和 `FASTNEWS_FASTCAS_REDIRECT_URI`，以及当前服务使用的其他环境变量。不使用 FastCAS 时才显式设 `FASTNEWS_FASTCAS_ENABLED` 为 `"false"`。不要手工设置 `FASTNEWS_WEB_DIR`，FastDeploy 会按当前版本生成。域名根路径部署时，前端构建和后端运行的 `FASTNEWS_PUBLIC_PATH` 同时设为空。`FASTNEWS_ROOT` 保留现有语料和报告，`FASTNEWS_DATA_DIR` 保留独立账号库。
+
+### 双机回环中继
+
+GitHub Runner 向公网网关发送 HTTPS 请求。应用机主动建立受限 SSH 中继，将网关的 `127.0.0.1:18791` 转发到应用机的 `127.0.0.1:8791`。GitHub 不持有 SSH 密钥，两个回环端口都不对公网开放；现有业务转发路径不变。
+
+- 网关：创建无 shell 的 `fastnews-relay` 系统账户，把专用公钥写入由 root 管理的 `/etc/ssh/authorized_keys/fastnews-relay`。应用 `deployments/sshd-fastnews-relay.conf`，验证 `sshd -t` 后重载 SSH。只允许这一条远程端口转发，不开放登录会话。
+- 应用机：由运行 FastNews 的用户生成专用密钥，保存在 `~/.config/fastnews-deploy/relay/`。该目录的 `ssh_config` 定义 `fastnews-gateway` 别名，指定网关地址、`User fastnews-relay`、专用 `IdentityFile` 和已核验的 `UserKnownHostsFile`。开启 `StrictHostKeyChecking yes`、`BatchMode yes`、`IdentitiesOnly yes`、`ExitOnForwardFailure yes`，配置 `RemoteForward 127.0.0.1:18791 127.0.0.1:8791`、`ServerAliveInterval 15` 和 `ServerAliveCountMax 3`，启用 `deployments/fastnews-deploy-relay.service` 用户服务。
+- 验证网关本机向 `127.0.0.1:18791/__fastnews/deploy` 发送无令牌的 `POST` 返回 `401` 后，仅在公网网关的 TLS server 块引入 `deployments/nginx-upload-gateway.conf`。完成重载后，从公网复查 `401`，再重跑 GitHub 上传任务。若公网返回 `502`，分别查看网关 Nginx 和应用机的 `fastnews-deploy-relay.service` 日志。
 
 ## systemd / nginx
 

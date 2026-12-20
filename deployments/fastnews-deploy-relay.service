@@ -1,0 +1,15 @@
+[Unit]
+Description=FastNews deployment receiver relay to the HTTPS gateway
+After=network.target fastnews-deploy.service
+Wants=fastnews-deploy.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -NT -F %h/.config/fastnews-deploy/relay/ssh_config fastnews-gateway
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=default.target
