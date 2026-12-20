@@ -22,4 +22,18 @@ subject 由 Read 从当前登录账号绑定确定；News 校验中心与本地�
 
 本地 News 账号现在可直接交接论文元数据，无须 Research 授权；要求会话与 CSRF。已绑定 CAS 时入口携带 `auth=cas`，由 Read 发起自己的 CAS 登录；浏览器 URL 不含源应用会话或连接码。旧 Research SSO 票据路径保持兼容。`FASTREAD_URL` 同时用于论文与连接页面跳转。
 
+## 批量导入 FastRead 知识库
+
+Top Conf 论文列表支持多选后批量导入当前用户自己的 FastRead 知识库；论文立即加入知识库（等待 PDF），FastRead worker 随后从其来源页自动下载 PDF、解析分页并建立文档版本。首个入口仅 Top Conf 列表。
+
+- 服务身份：在 FastCAS 登记 `fastnews-sync`（仅 `client_credentials`、scope `fastnews:import`、resources 为 FastRead 实际 CAS client ID）。密钥只配置到 FastNews 的 `FASTNEWS_SYNC_CLIENT_SECRET`；未配置时列表隐藏导入入口。
+- 身份：服务端从当前会话的本地 active `cas_links` 取 subject，并复用 `readCASAccount` 复核中心绑定；FastRead 再按同一 subject 校验自己的本地绑定。不按邮箱映射，不自动开户。未绑定返回 409 指引。
+- 接口（浏览器）：`GET /api/integrations/fastread/knowledge-bases`（会话）返回 `{enabled, items}`；`POST /api/integrations/fastread/import`（会话 + `X-CSRF-Token`）接收 `{knowledge_base_id, paper_ids, organize, idempotency_key}`，单次 1–100 篇，论文元数据由服务端从 catalog 取权威值。
+- 转发到 FastRead：`POST {FASTREAD_API_URL}/api/integrations/fastnews/knowledge-bases` 与 `/api/integrations/fastnews/import`（`Authorization: Bearer <fastnews-sync 服务令牌>`，导入带 `Idempotency-Key`）。服务端令牌缓存至过期前 1 分钟；401 时刷新重试一次。
+- 自动整理：导入弹窗「导入后自动智能整理」默认关闭；勾选后每篇论文生成一个计费 `organize` 任务。
+- 配置：`FASTREAD_API_URL` 可选（默认取 `FASTREAD_URL` 的 origin，用于服务端直连）；`FASTNEWS_SYNC_CLIENT_SECRET` 要求完整 FastCAS 配置。
+
+验证：`go test ./internal/httpapi` 覆盖服务令牌转发、subject 断言、未知论文与 CSRF；前端 Playwright 覆盖多选、弹窗与默认不勾选整理。
+
+
 验证：`go test ./internal/httpapi ./internal/store` 与前端构建。CAS 服务校验使用隔离 SDK fixture，实际中心授权需按部署配置登记。

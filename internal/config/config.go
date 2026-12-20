@@ -15,6 +15,8 @@ type Config struct {
 	FetchRelaySSHConfig                                                                   string
 	ORCIDToken                                                                            string
 	Root, WebDir, DataDir, Host, Port, PublicPath, PublicOrigin, ResearchURL, FastReadURL string
+	FastReadAPIURL                                                                        string
+	SyncClientID, SyncSecret                                                              string
 	ResearchCookie                                                                        string
 	DisableCollectionScheduler                                                            bool
 	CookieSecure, RequireLogin                                                            bool
@@ -49,6 +51,9 @@ func Load() (Config, error) {
 		PublicOrigin:               strings.TrimRight(Env("FASTNEWS_PUBLIC_ORIGIN", ""), "/"),
 		ResearchURL:                strings.TrimRight(Env("FASTRESEARCH_API_URL", "http://127.0.0.1:8787"), "/"),
 		FastReadURL:                strings.TrimRight(Env("FASTREAD_URL", "http://127.0.0.1:3015"), "/"),
+		FastReadAPIURL:             strings.TrimRight(Env("FASTREAD_API_URL", ""), "/"),
+		SyncClientID:               Env("FASTNEWS_SYNC_CLIENT_ID", "fastnews-sync"),
+		SyncSecret:                 Env("FASTNEWS_SYNC_CLIENT_SECRET", ""),
 		CookieSecure:               Env("FASTNEWS_COOKIE_SECURE", "true") == "true",
 		RequireLogin:               Env("FASTNEWS_REQUIRE_LOGIN", "true") == "true",
 		CASIssuer:                  Env("FASTNEWS_FASTCAS_ISSUER", ""),
@@ -107,6 +112,14 @@ func Load() (Config, error) {
 		if err != nil || decoded == "." || decoded == ".." || strings.ContainsAny(decoded, "/\\") {
 			return c, fmt.Errorf("invalid FASTREAD_URL path")
 		}
+	}
+	if c.SyncSecret != "" && !c.CASEnabled {
+		return c, fmt.Errorf("FASTNEWS_SYNC_CLIENT_SECRET requires FastCAS configuration")
+	}
+	if c.FastReadAPIURL == "" {
+		c.FastReadAPIURL = u.Scheme + "://" + u.Host
+	} else if err := Origin(c.FastReadAPIURL); err != nil {
+		return c, fmt.Errorf("FASTREAD_API_URL: %w", err)
 	}
 	return c, nil
 }

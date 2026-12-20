@@ -77,6 +77,12 @@ func (s *Server) fastreadIntegration(w http.ResponseWriter, r *http.Request, pat
 			return store.Fail(405, "Method not allowed")
 		}
 	}
+	if path == "/api/integrations/fastread/knowledge-bases" {
+		return fastReadKnowledgeBases(w, r, s)
+	}
+	if path == "/api/integrations/fastread/import" {
+		return fastReadImport(w, r, s)
+	}
 	if path != "/api/integrations/fastread/directions" {
 		return store.Fail(404, "接口不存在")
 	}

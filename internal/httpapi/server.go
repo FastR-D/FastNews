@@ -42,11 +42,16 @@ type Server struct {
 	locks        [64]sync.Mutex
 	workspaceCAS workspaceProvider
 	collection   *collectionManager
+	fastRead     *fastReadService
 }
 
 func New(c config.Config, s *store.Store) (*Server, error) {
 	cat := &catalog.Catalog{Root: c.Root}
 	cas, e := identity.New(c, s)
+	if e != nil {
+		return nil, e
+	}
+	fastRead, e := newFastReadService(c, cas)
 	if e != nil {
 		return nil, e
 	}
@@ -58,7 +63,7 @@ func New(c config.Config, s *store.Store) (*Server, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &Server{telemetry: identity.NewTelemetry(c, s), collection: collection, Config: c, Store: s, Catalog: cat, AI: &ai.Service{Config: c, Catalog: cat, RAG: &rag.Retriever{Config: c}}, CAS: cas, trends: trend.Service{Catalog: cat}}, nil
+	return &Server{telemetry: identity.NewTelemetry(c, s), collection: collection, Config: c, Store: s, Catalog: cat, AI: &ai.Service{Config: c, Catalog: cat, RAG: &rag.Retriever{Config: c}}, CAS: cas, trends: trend.Service{Catalog: cat}, fastRead: fastRead}, nil
 }
 func (w *Server) Handler() http.Handler { return http.HandlerFunc(w.serve) }
 func reply(w http.ResponseWriter, r *http.Request, status int, v any) {
